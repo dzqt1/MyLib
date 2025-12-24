@@ -3,9 +3,8 @@ package com.example.mylib.ui.search
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mylib.data.model.BookDoc
+import com.example.mylib.data.model.FirebaseBook
 import com.example.mylib.data.remote.RetrofitClient
 import com.example.mylib.data.repository.BookRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +15,7 @@ import java.io.File
 // Các trạng thái của màn hình
 sealed interface BookUiState {
     data object Loading : BookUiState
-    data class Success(val books: List<BookDoc>) : BookUiState
+    data class Success(val books: List<FirebaseBook>) : BookUiState
     data class Error(val message: String) : BookUiState
     data object Idle : BookUiState // Trạng thái ban đầu
 }
@@ -29,6 +28,48 @@ sealed interface DownloadState {
 }
 
 class BookViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = BookRepository(application.applicationContext)
+
+    // Danh sách gốc từ Firebase (Full list)
+    private val _allBooks = MutableStateFlow<List<FirebaseBook>>(emptyList())
+
+    // Danh sách hiển thị trên UI (Đã qua lọc tìm kiếm)
+    private val _uiBooks = MutableStateFlow<List<FirebaseBook>>(emptyList())
+    val uiBooks = _uiBooks.asStateFlow()
+
+    // State download (Giữ nguyên logic cũ)
+    private val _downloadState = MutableStateFlow<DownloadState>(DownloadState.Idle)
+    val downloadState = _downloadState.asStateFlow()
+
+    init {
+        loadBooksFromFirebase()
+    }
+
+    private fun loadBooksFromFirebase() {
+        viewModelScope.launch {
+            // Lắng nghe realtime từ Repository
+            repository.getBooksFromFirebase().collect { list ->
+                _allBooks.value = list
+                _uiBooks.value = list // Mặc định hiển thị hết
+            }
+        }
+    }
+
+    // Hàm search bây giờ chỉ là lọc local
+    fun onSearchQueryChanged(query: String) {
+        val filtered = if (query.isBlank()) {
+            _allBooks.value
+        } else {
+            _allBooks.value.filter { book ->
+                book.title.contains(query, ignoreCase = true) ||
+                        book.author.contains(query, ignoreCase = true)
+            }
+        }
+        _uiBooks.value = filtered
+    }
+
+    /*
     private val repository = BookRepository(application.applicationContext)
     private val _uiState = MutableStateFlow<BookUiState>(BookUiState.Idle)
     val uiState = _uiState.asStateFlow()
@@ -51,7 +92,21 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun downloadBook(book: BookDoc) {
+     */
+
+    fun downloadBook(book: FirebaseBook) {
+        viewModelScope.launch {
+            _downloadState.value = DownloadState.Downloading(book.title)
+
+            val file = repository.downloadBookFile(book)
+
+            if (file != null) {
+                _downloadState.value = DownloadState.Success(file, book.title)
+            } else {
+                _downloadState.value = DownloadState.Error("Link tải lỗi hoặc không truy cập được.")
+            }
+        }
+        /*
         viewModelScope.launch {
             // Kiểm tra xem sách có link tải (Internet Archive ID) không
             if (book.getEpubDownloadUrl() == null) {
@@ -73,6 +128,8 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
                 _downloadState.value = DownloadState.Error("Tải thất bại. Vui lòng kiểm tra kết nối mạng.")
             }
         }
+
+         */
     }
 
     fun importLocalBook(uri: Uri) {

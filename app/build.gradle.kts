@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -77,4 +78,8 @@ dependencies {
         exclude(group = "xmlpull")
     }
     implementation("org.slf4j:slf4j-android:1.7.36")
+    implementation("androidx.datastore:datastore-preferences:1.0.0")
+    // Firebase Realtime Database
+    implementation("com.google.firebase:firebase-database:20.3.0")
+    implementation("com.google.firebase:firebase-storage:20.3.0")
 }

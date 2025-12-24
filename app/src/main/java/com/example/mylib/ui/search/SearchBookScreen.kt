@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,11 +29,32 @@ import androidx.compose.material.icons.filled.FolderOpen
 @Composable
 fun SearchBookScreen(
     viewModel: BookViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
-    onNavigateToReader: (File) -> Unit
+    onNavigateToReader: (File) -> Unit,
+    onLogout: () -> Unit // THÊM: Callback để xử lý đăng xuất
 ) {
+
+    // State của danh sách sách và download
+    val books by viewModel.uiBooks.collectAsState()
+    val downloadState by viewModel.downloadState.collectAsState()
+
+    // State của thanh tìm kiếm
+    var query by remember { mutableStateOf("") }
+
+    // Xử lý sự kiện Download thành công (Giữ nguyên code cũ)
+    LaunchedEffect(downloadState) {
+        if (downloadState is DownloadState.Success) {
+            val file = (downloadState as DownloadState.Success).file
+            onNavigateToReader(file)
+            viewModel.resetDownloadState()
+        }
+    }
+
+    /*
     var query by remember { mutableStateOf("") }
     val uiState by viewModel.uiState.collectAsState()
     val downloadState by viewModel.downloadState.collectAsState()
+
+     */
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -44,6 +66,19 @@ fun SearchBookScreen(
     }
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Tìm kiếm sách") },
+                actions = {
+                    IconButton(onClick = onLogout) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = "Đăng xuất"
+                        )
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -61,7 +96,62 @@ fun SearchBookScreen(
             .padding(paddingValues) // Quan trọng!
         ) {
 
+
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                // --- THANH TÌM KIẾM ---
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        viewModel.onSearchQueryChanged(it) // Gọi lọc ngay khi gõ
+                    },
+                    label = { Text("Tìm trong thư viện...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // --- DANH SÁCH SÁCH ---
+                if (books.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (query.isNotEmpty()) {
+                            Text("Không tìm thấy sách nào khớp với từ khóa.")
+                        } else {
+                            // Trường hợp chưa có dữ liệu từ Firebase hoặc kho sách trống
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(bottom = 16.dp)
+                    ) {
+                        items(books) { book ->
+                            BookItem(
+                                book = book,
+                                onClick = { selectedBook ->
+                                    // Kiểm tra nếu đã có file rồi thì mở luôn, chưa có thì tải
+                                    viewModel.downloadBook(selectedBook)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // --- DIALOG LOADING KHI TẢI SÁCH ---
+            if (downloadState is DownloadState.Downloading) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text("Đang tải sách...") },
+                    text = { LinearProgressIndicator() }, // Thanh loading chạy ngang cho đẹp
+                    confirmButton = {}
+                )
+            }
+
+                /*
                 // Search Bar
                 OutlinedTextField(
                     value = query,
@@ -120,8 +210,10 @@ fun SearchBookScreen(
                         }
                     }
                 }
-            }
 
+
+            }
+            */
             LaunchedEffect(downloadState) {
                 if (downloadState is DownloadState.Success) {
                     val file = (downloadState as DownloadState.Success).file
@@ -131,8 +223,4 @@ fun SearchBookScreen(
             }
         }
     }
-
-
-
-
 }

@@ -16,12 +16,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit, // Callback khi đăng nhập thành công để chuyển trang
+    onNavigateToRegister: () -> Unit, // Callback mở màn hình đăng ký
     viewModel: AuthViewModel = viewModel()
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-
+    var rememberMe by remember { mutableStateOf(false) } // State cho Checkbox
     val loginState by viewModel.loginState.collectAsState()
 
     // Lắng nghe trạng thái đăng nhập
@@ -30,6 +31,10 @@ fun LoginScreen(
             onLoginSuccess() // Chuyển sang màn hình Search
             viewModel.resetState()
         }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.checkAutoLogin()
     }
 
     Column(
@@ -76,6 +81,14 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
+            Text("Ghi nhớ đăng nhập")
+        }
+
         // Hiển thị lỗi nếu có
         if (loginState is LoginUiState.Error) {
             Text(
@@ -89,7 +102,7 @@ fun LoginScreen(
 
         // Nút đăng nhập
         Button(
-            onClick = { viewModel.login(username, password) },
+            onClick = { viewModel.login(username, password, rememberMe) },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             enabled = loginState !is LoginUiState.Loading // Disable khi đang load
         ) {
@@ -105,6 +118,9 @@ fun LoginScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+        TextButton(onClick = onNavigateToRegister) {
+            Text("Chưa có tài khoản? Đăng ký ngay")
+        }
         Text(text = "Mock Account: admin / 123456", style = MaterialTheme.typography.bodySmall)
     }
 }

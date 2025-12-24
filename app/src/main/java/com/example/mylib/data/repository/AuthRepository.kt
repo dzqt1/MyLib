@@ -4,18 +4,39 @@ import com.example.mylib.data.model.User
 import kotlinx.coroutines.delay
 
 class AuthRepository {
+    // Danh sách user giả lập (Mặc định có admin)
+    private val mockUsers = mutableListOf(
+        User("u001", "admin", "Admin User")
+    )
 
-    // Hàm giả
-    suspend fun login(username: String, password: String): Result<User> {
-        // Đợi 1.5 giây như đang gọi server
-        delay(1500)
+    // Map lưu mật khẩu (Chỉ demo, thực tế không lưu password plaintext thế này!)
+    private val mockPasswords = mutableMapOf(
+        "admin" to "123456"
+    )
 
-        // Mock Logic: Tài khoản là "admin" / "123456"
-        return if (username == "admin" && password == "123456") {
-            val fakeUser = User("u001", "admin", "Admin User")
-            Result.success(fakeUser)
-        } else {
-            Result.failure(Exception("Sai tên đăng nhập hoặc mật khẩu"))
+    suspend fun login(username: String, pass: String): Result<User> {
+        delay(1000) // Giả lập mạng lag
+
+        // Kiểm tra trong danh sách đã đăng ký
+        if (mockPasswords.containsKey(username) && mockPasswords[username] == pass) {
+            val user = mockUsers.find { it.username == username }!!
+            return Result.success(user)
         }
+        return Result.failure(Exception("Sai tài khoản hoặc mật khẩu"))
+    }
+
+    suspend fun register(username: String, pass: String, fullName: String): Result<User> {
+        delay(1000)
+
+        if (mockPasswords.containsKey(username)) {
+            return Result.failure(Exception("Tài khoản đã tồn tại"))
+        }
+
+        // Tạo user mới và lưu lại
+        val newUser = User("u${System.currentTimeMillis()}", username, fullName)
+        mockUsers.add(newUser)
+        mockPasswords[username] = pass
+
+        return Result.success(newUser)
     }
 }

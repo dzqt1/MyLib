@@ -7,7 +7,7 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 
-interface OpenLibraryApi {
+interface FileApi {
     // Endpoint tìm kiếm: https://openlibrary.org/search.json?q=keyword
     @GET("search.json")
     suspend fun searchBooks(

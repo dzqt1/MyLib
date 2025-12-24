@@ -1,12 +1,14 @@
 package com.example.mylib.data.model
 
+import com.google.firebase.database.IgnoreExtraProperties
 import com.google.gson.annotations.SerializedName
 
 data class OpenLibraryResponse(
-    val docs: List<BookDoc>
+    val docs: List<FirebaseBook>
 )
 
-data class BookDoc(
+/*
+data class FirebaseBook(
     val key: String,               // ID sách (VD: /works/OL123W)
     val title: String,
     val author_name: List<String>?, // Có thể null hoặc nhiều tác giả
@@ -33,3 +35,16 @@ data class BookDoc(
         }
     }
 }
+
+ */
+
+
+@IgnoreExtraProperties
+data class FirebaseBook(
+    val id: String = "",
+    val title: String = "",
+    val author: String = "",
+    val description: String = "",
+    val coverUrl: String = "", // Link ảnh bìa
+    val fileUrl: String = ""   // Link file epub
+)
